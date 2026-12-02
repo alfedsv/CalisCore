@@ -20,21 +20,18 @@ protocol CharacterCarouselViewModelProtocol: AnyObject {
 
 final class CharacterCarouselViewModel: CharacterCarouselViewModelProtocol {
 
-    let characters: [Character]
+    let characters: [Character] = Character.allCases
     private(set) var selectedIndex: Int = 0
 
     var onSelectedIndexChanged: ((Int) -> Void)?
     var onNext: ((Character) -> Void)?
 
     init() {
-        self.characters = [
-            Character(id: "char1", name: "Lola",  idleScene: DataSource.idleLola, danceScene: DataSource.rumbaDancingLola),
-            Character(id: "char2", name: "Adam",   idleScene: DataSource.idleAdam, danceScene: DataSource.rumbaDancingAdam),
-            Character(id: "char3", name: "Sofie", idleScene: DataSource.idleSofie, danceScene: DataSource.rumbaDancingSofie),
-            Character(id: "char4", name: "Jennifer",  idleScene: DataSource.idleJennifer, danceScene: DataSource.rumbaDancingJennifer),
-            Character(id: "char5", name: "Bryce",   idleScene: DataSource.idleBryce, danceScene: DataSource.rumbaDancingBryce),
-            Character(id: "char6", name: "David", idleScene: DataSource.idleDavid, danceScene: DataSource.rumbaDancingDavid),
-        ]
+        // По умолчанию — персонаж из UserDefaults (или .michelle).
+        let saved = CharacterStore.shared.selected
+        if let idx = characters.firstIndex(of: saved) {
+            selectedIndex = idx
+        }
     }
 
     func selectCharacter(at index: Int) {
@@ -48,3 +45,44 @@ final class CharacterCarouselViewModel: CharacterCarouselViewModelProtocol {
         onNext?(characters[selectedIndex])
     }
 }
+/*protocol CharacterCarouselViewModelProtocol: AnyObject {
+    var characters: [CharacterModel] { get }
+    var selectedIndex: Int { get }
+    var onSelectedIndexChanged: ((Int) -> Void)? { get set }
+    var onNext: ((CharacterModel) -> Void)? { get set }
+
+    func selectCharacter(at index: Int)
+    func next()
+}
+
+final class CharacterCarouselViewModel: CharacterCarouselViewModelProtocol {
+
+    let characters: [CharacterModel]
+    private(set) var selectedIndex: Int = 0
+
+    var onSelectedIndexChanged: ((Int) -> Void)?
+    var onNext: ((CharacterModel) -> Void)?
+
+    init() {
+        self.characters = [
+            CharacterModel(id: "lola", name: "Lola",  idleScene: DataSource.idleLola, danceScene: DataSource.rumbaDancingLola),
+            CharacterModel(id: "adam", name: "Adam",   idleScene: DataSource.idleAdam, danceScene: DataSource.rumbaDancingAdam),
+            CharacterModel(id: "sofie", name: "Sofie", idleScene: DataSource.idleSofie, danceScene: DataSource.rumbaDancingSofie),
+            CharacterModel(id: "jennifer", name: "Jennifer",  idleScene: DataSource.idleJennifer, danceScene: DataSource.rumbaDancingJennifer),
+            CharacterModel(id: "bryce", name: "Bryce",   idleScene: DataSource.idleBryce, danceScene: DataSource.rumbaDancingBryce),
+            CharacterModel(id: "david", name: "David", idleScene: DataSource.idleDavid, danceScene: DataSource.rumbaDancingDavid),
+            CharacterModel(id: "michelle", name: "Michelle", idleScene: DataSource.idleMichelle, danceScene: DataSource.rumbaDancingMichelle),
+        ]
+    }
+
+    func selectCharacter(at index: Int) {
+        guard index >= 0, index < characters.count else { return }
+        guard index != selectedIndex else { return }
+        selectedIndex = index
+        onSelectedIndexChanged?(index)
+    }
+
+    func next() {
+        onNext?(characters[selectedIndex])
+    }
+}*/

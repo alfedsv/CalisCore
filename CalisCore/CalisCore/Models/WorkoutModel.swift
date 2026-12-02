@@ -9,6 +9,7 @@ import Foundation
 
 final class WorkoutModel {
     
+    var character: Character
     var workoutDuration: Int
     var exercisesCount: Int
     var currentExerciseIndex: Int = 0
@@ -16,11 +17,12 @@ final class WorkoutModel {
 
     var exerciseModels: [ExerciseModel] = []
 
-    init(workoutDuration: Int, exercisesCount: Int, workoutType: WorkoutType) {
+    init(character: Character, workoutDuration: Int, exercisesCount: Int, workoutType: WorkoutType) {
+        self.character = character
         self.workoutDuration = workoutDuration
         self.exercisesCount = exercisesCount
         self.workoutType = workoutType
-        let workoutHelper = DataManager(totalDuration: workoutDuration, userExercisesCount: exercisesCount, workoutType: workoutType)
-        exerciseModels = workoutHelper.getWorkoutExercises()
+        let workout = DataManager(character: character, totalDuration: workoutDuration, userExercisesCount: exercisesCount, workoutType: workoutType)
+        exerciseModels = workout.getWorkoutExercises()
     }
 }

@@ -14,11 +14,7 @@ final class WorkoutViewController: UIViewController {
 
     // MARK: - Dependencies
 
-    /// Общая модель тренировки. Хранится, чтобы при переходах переиспользовать
-    /// уже сгенерированные упражнения (без повторного `DataManager`).
-    private let workoutModel: WorkoutModel
-
-    /// ViewModel текущего упражнения. Пересоздаётся вместе с контроллером.
+    private var workoutModel: WorkoutModel
     private let viewModel: WorkoutViewModelProtocol
 
     // MARK: - UI Elements
@@ -49,8 +45,6 @@ final class WorkoutViewController: UIViewController {
     // MARK: - State
 
     private var progressViews: [UIProgressView] = []
-
-    /// Фаза, к которой нужно перейти после завершения текущего transition-клипа.
     private var pendingTarget: CurrentPhase?
 
     // MARK: - Init
@@ -87,18 +81,13 @@ final class WorkoutViewController: UIViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        // Пока открыт этот экран, edge-swipe должен быть отключён, чтобы
-        // пользователь случайно не «выпрыгнул» на Setup вместо предыдущего
-        // упражнения.
         navigationController?.interactivePopGestureRecognizer?.isEnabled = false
         animationView.resumeRendering()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        // Восстанавливаем edge-swipe для других экранов (например, Setup → ...).
         navigationController?.interactivePopGestureRecognizer?.isEnabled = true
-        // Никакого viewModel.back() — навигацией управляем через replaceSelf/back.
     }
 
     override func viewDidDisappear(_ animated: Bool) {
@@ -110,15 +99,24 @@ final class WorkoutViewController: UIViewController {
 
     private func setupNavigationBar() {
         navigationItem.hidesBackButton = true
-        let backImage = UIImage(systemName: "chevron.left")
+
         let backItem = UIBarButtonItem(
-            image: backImage,
+            image: UIImage(systemName: "chevron.left"),
             style: .plain,
             target: self,
             action: #selector(backTapped)
         )
         backItem.accessibilityLabel = "back".localized
         navigationItem.leftBarButtonItem = backItem
+
+        let gearItem = UIBarButtonItem(
+            image: UIImage(systemName: "gearshape"),
+            style: .plain,
+            target: self,
+            action: #selector(gearTapped)
+        )
+        gearItem.accessibilityLabel = "character.change".localized
+        navigationItem.rightBarButtonItem = gearItem
     }
 
     // MARK: - Binding
@@ -154,7 +152,6 @@ final class WorkoutViewController: UIViewController {
             self?.present(vc, animated: true)
         }
 
-        // Навигация «вперёд» — не пуш, а замена себя.
         viewModel.onNext = { [weak self] workoutModel in
             self?.replaceSelf(with: workoutModel)
         }
@@ -192,10 +189,6 @@ final class WorkoutViewController: UIViewController {
 
         animationView.preload(scenes: toPreload) { [weak self] in
             guard let self = self else { return }
-            // Восстанавливаем анимацию по сохранённой фазе:
-            // - .workout  — крутим workout loop (пользователь был в подходе);
-            // - .idle     — крутим idle loop;
-            // - .transition — на всякий случай: не оставляем залипание, начинаем с idle.
             let phase = self.viewModel.exerciseModel.currentPhase
             let initialPhase: CurrentPhase = (phase == .workout) ? .workout : .idle
             self.playLoop(for: initialPhase)
@@ -259,7 +252,6 @@ final class WorkoutViewController: UIViewController {
             ? scenes.idleToWorkoutScene
             : scenes.workoutToIdleScene
 
-        // Нет transition-клипа — переключаемся мгновенно.
         guard let transitionScene = transitionScene else {
             viewModel.setExerciseModelPhase(phase: target)
             pendingTarget = nil
@@ -287,15 +279,11 @@ final class WorkoutViewController: UIViewController {
 
     // MARK: - Navigation helpers
 
-    /// Заменяет текущий контроллер в стеке новым экземпляром с тем же `WorkoutModel`.
-    /// Старый экземпляр деаллоцируется, освобождая свой `ARView`.
     private func replaceSelf(with workoutModel: WorkoutModel) {
         guard let nav = navigationController else { return }
         var stack = nav.viewControllers
         guard let idx = stack.firstIndex(where: { $0 === self }) else { return }
 
-        // Останавливаем таймер и освобождаем модель перед заменой.
-        // (Старый viewModel деаллоцируется вместе с VC.)
         let newVC = WorkoutViewController(workoutModel: workoutModel)
         stack[idx] = newVC
 
@@ -308,14 +296,67 @@ final class WorkoutViewController: UIViewController {
 
     @objc
     private func backTapped() {
-        // Если это первое упражнение — обычный pop на Setup.
-        // Иначе — заменяем себя на предыдущее упражнение.
         if workoutModel.currentExerciseIndex > 0 {
             workoutModel.currentExerciseIndex -= 1
             replaceSelf(with: workoutModel)
         } else {
             navigationController?.popViewController(animated: true)
         }
+    }
+
+    // MARK: - Gear / character picker
+
+    @objc
+    private func gearTapped() {
+        // Останавливаем текущую анимацию — не конкурируем за GPU с ARView карусели.
+        animationView.pauseRendering()
+
+        let carousel = CharacterCarouselViewController()
+        carousel.onCharacterSelected = { [weak self] character in
+            self?.applyCharacterSelection(character)
+        }
+        carousel.presentationController?.delegate = self
+
+        if #available(iOS 15.0, *) {
+            if let sheet = carousel.sheetPresentationController {
+                sheet.detents = [.large()]
+                sheet.prefersGrabberVisible = true
+                sheet.preferredCornerRadius = 24
+            }
+        }
+
+        present(carousel, animated: true)
+    }
+
+    /// Применяет выбор персонажа из карусели.
+    ///
+    /// Логика:
+    /// - Если персонаж **тот же** — просто возобновляем рендер текущей сцены.
+    /// - Если **другой** — сохраняем в `CharacterStore`, перегенерируем
+    ///   `WorkoutModel` для нового персонажа, сохраняя текущий индекс
+    ///   упражнения, и заменяем себя в стеке.
+    private func applyCharacterSelection(_ character: Character) {
+        CharacterStore.shared.selected = character
+
+        // Тот же персонаж — ничего не пересоздаём.
+        if character == workoutModel.character {
+            animationView.resumeRendering()
+            return
+        }
+
+        // Сохраняем прогресс: индекс упражнения и состояние текущего.
+        let savedIndex = workoutModel.currentExerciseIndex
+
+        let newModel = WorkoutModel(
+            character: character,
+            workoutDuration: workoutModel.workoutDuration,
+            exercisesCount: workoutModel.exercisesCount,
+            workoutType: workoutModel.workoutType
+        )
+        // Восстанавливаем позицию в тренировке (не сбрасываем прогресс на 0).
+        newModel.currentExerciseIndex = min(savedIndex, newModel.exerciseModels.count - 1)
+
+        replaceSelf(with: newModel)
     }
 
     // MARK: - Progress helpers
@@ -392,8 +433,6 @@ final class WorkoutViewController: UIViewController {
 
     @objc
     private func nextButtonTapped() {
-        // `viewModel.next()` увеличит currentExerciseIndex и вызовет onNext.
-        // В onNext мы заменим себя новым экземпляром — с уже обновлённым индексом.
         viewModel.next()
     }
 
@@ -405,6 +444,16 @@ final class WorkoutViewController: UIViewController {
     @objc
     private func cameraSliderChanged(_ sender: UISlider) {
         animationView.setCameraAzimuthOffset(sender.value)
+    }
+}
+
+// MARK: - UIAdaptivePresentationControllerDelegate
+
+extension WorkoutViewController: UIAdaptivePresentationControllerDelegate {
+    /// Пользователь свайпнул модал карусели вниз без выбора — возобновляем
+    /// рендер текущей сцены. Без этого метода Workout остался бы на паузе.
+    func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+        animationView.resumeRendering()
     }
 }
 

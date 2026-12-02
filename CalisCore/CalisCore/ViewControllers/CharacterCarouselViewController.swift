@@ -12,11 +12,20 @@ import UIKit
 /// - `collectionView` прозрачен и служит только для позиционирования.
 /// - 3D-контент рендерится в `animationView`, который лежит под collectionView.
 /// - При смене фокуса `animationView` переключается на модель нового персонажа.
+///
+/// Два режима работы:
+/// - **Flow** (`onCharacterSelected == nil`): кнопка «Далее» пушит `SetupViewController`.
+/// - **Picker** (`onCharacterSelected != nil`): кнопка «Далее» возвращает выбранного
+///   персонажа через callback и закрывает модал.
 final class CharacterCarouselViewController: UIViewController {
 
     // MARK: - Dependencies
 
     private let viewModel: CharacterCarouselViewModelProtocol
+
+    /// Callback для picker-режима. Если не `nil` — карусель работает как
+    /// модальный выбор персонажа. Если `nil` — стандартный flow с пушем.
+    var onCharacterSelected: ((Character) -> Void)?
 
     // MARK: - UI
 
@@ -64,18 +73,11 @@ final class CharacterCarouselViewController: UIViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
 
-        // Ключевой момент: layout уже посчитан, collectionView имеет bounds.
-        // Форсируем layout на всякий случай и запускаем первый фокус.
+        // Layout уже посчитан — collectionView имеет bounds.
+        // Форсируем layout и запускаем фокус (первый показ или возврат).
         view.layoutIfNeeded()
-
-        if !hasAppliedInitialFocus {
-            // Первый показ — принудительно применяем фокус и запускаем анимацию.
-            hasAppliedInitialFocus = true
-            updateFocusedCell(force: true)
-        } else {
-            // Возврат на экран — пересчитываем и перезапускаем анимацию.
-            updateFocusedCell(force: true)
-        }
+        hasAppliedInitialFocus = true
+        updateFocusedCell(force: true)
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -133,8 +135,11 @@ final class CharacterCarouselViewController: UIViewController {
     // MARK: - Binding
 
     private func bindViewModel() {
+        // Этот callback используется ТОЛЬКО в flow-режиме.
+        // В picker-режиме `nextTapped` не вызывает `viewModel.next()`,
+        // а сам возвращает выбор через `onCharacterSelected`.
         viewModel.onNext = { [weak self] character in
-            print("🎭 Selected character: \(character.id) (\(character.name))")
+            print("🎭 Selected character (flow): \(character.rawValue) (\(character.displayName))")
 
             let vc = SetupViewController()
             self?.navigationController?.pushViewController(vc, animated: true)
@@ -145,6 +150,16 @@ final class CharacterCarouselViewController: UIViewController {
 
     @objc
     private func nextTapped() {
+        // Picker-режим: возвращаем выбор и закрываем модал.
+        if let onSelect = onCharacterSelected {
+            let character = viewModel.characters[viewModel.selectedIndex]
+            print("🎭 Selected character (picker): \(character.rawValue) (\(character.displayName))")
+            onSelect(character)
+            dismiss(animated: true)
+            return
+        }
+
+        // Flow-режим: пушим SetupViewController через `onNext`.
         viewModel.next()
     }
 
@@ -164,16 +179,18 @@ final class CharacterCarouselViewController: UIViewController {
         currentCenteredIndex = index
         viewModel.selectCharacter(at: index)
 
+        // Подсветка ячеек.
         for cell in collectionView.visibleCells {
             guard let charCell = cell as? CharacterCarouselCell,
                   let ip = collectionView.indexPath(for: charCell) else { continue }
             charCell.setFocused(ip.item == index)
         }
 
+        // Переключение 3D-модели в общем ARView.
         let character = viewModel.characters[index]
 
         #if DEBUG
-        print("🎠 updateFocusedCell → index=\(index), character=\(character.name), scene=\(character.danceScene.name)")
+        print("🎠 updateFocusedCell → index=\(index), character=\(character.displayName), scene=\(character.danceScene.name)")
         #endif
 
         animationView.play(scene: character.danceScene, loop: true)

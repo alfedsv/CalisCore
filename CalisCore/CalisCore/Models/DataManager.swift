@@ -16,6 +16,7 @@ final class DataManager {
         let restBetweenCycles: Int
     }
     
+    private var character: Character
     private let totalDuration: Int          // общая длительность тренировки (сек)
     private let userExercisesCount: Int     // количество упражнений, выбранное пользователем
     private let workoutType: WorkoutType    // тип тренировки
@@ -57,10 +58,11 @@ final class DataManager {
         return plan
     }
     
-    init(totalDuration: Int, userExercisesCount: Int, workoutType: WorkoutType) {
+    init(character: Character, totalDuration: Int, userExercisesCount: Int, workoutType: WorkoutType) {
         self.totalDuration = totalDuration
         self.userExercisesCount = userExercisesCount
         self.workoutType = workoutType
+        self.character = character
         if workoutType == .circuit {
             self.cyclesCount = Int.randomTriangular(min: 1, max: 7, mode: 4)
         } else {

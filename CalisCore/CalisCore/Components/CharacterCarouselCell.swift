@@ -68,7 +68,7 @@ final class CharacterCarouselCell: UICollectionViewCell {
     // MARK: - Configuration
 
     func configure(with character: Character) {
-        nameLabel.text = character.name
+        nameLabel.text = character.displayName
     }
 
     // MARK: - Focus

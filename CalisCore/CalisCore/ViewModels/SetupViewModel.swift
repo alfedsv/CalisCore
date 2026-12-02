@@ -55,6 +55,7 @@ final class SetupViewModel: SetupViewModelProtocol {
     func next() {
         if exercisesCount > 0 {
             let workoutModel = WorkoutModel(
+                character: CharacterStore.shared.selected,
                 workoutDuration: workoutDurationMinutes * 60,
                 exercisesCount: exercisesCount,
                 workoutType: selectedWorkoutType
