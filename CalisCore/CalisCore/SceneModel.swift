@@ -2,19 +2,28 @@
 //  SceneModel.swift
 //  CalisCore
 //
-//  Created by  Alexander Fedoseev on 16.09.2026.
+//  Created by  Alexander Fedoseev on 11.12.2026.
 //
 
 import Foundation
+
 
 /// Описание сцены: как расположить камеру относительно 3D-модели.
 ///
 /// Используется для настройки начального вида: расстояние до модели,
 /// углы обзора и точка, на которую смотрит камера.
 struct SceneModel {
-
-    /// Имя сцены (используется как идентификатор).
+    
+    let id: Int
+    
+    /// Файл
     let name: String
+    
+    /// Упражнение
+    let title: String
+    
+    /// Скорость анимации
+    let animationSpeed: Float
 
     /// Множитель радиуса орбиты.
     ///

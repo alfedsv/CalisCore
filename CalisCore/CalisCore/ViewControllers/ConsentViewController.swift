@@ -55,7 +55,15 @@ final class ConsentViewController: UIViewController {
         label.numberOfLines = 0
         return label
     }()
-    private let continueButton = LargeButton(title: "largeButton.consent".localized, isActive: false)
+
+    private let continueButton: UIButton = {
+        let button = UIButton(type: .system)
+        button.setTitle("consent.button".localized, for: .normal)
+        button.tintColor = .white
+        button.backgroundColor = .systemOrange
+        button.layer.cornerRadius = 12
+        return button
+    }()
     
     // MARK: - Lifecycle
     
@@ -98,7 +106,7 @@ final class ConsentViewController: UIViewController {
     @objc
     private func toggleCheckbox() {
         checkboxButton.isSelected.toggle()
-        continueButton.isActive = checkboxButton.isSelected
+        continueButton.isEnabled = checkboxButton.isSelected
         UIView.animate(withDuration: 0.1) {
             self.checkboxButton.transform = CGAffineTransform(scaleX: 1.15, y: 1.15)
         } completion: { _ in

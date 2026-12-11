@@ -137,6 +137,23 @@
         }
       }
     },
+    "consent.button" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Продолжить"
+          }
+        }
+      }
+    },
     "consent.checkbox" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -609,23 +626,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Начать тренировку"
-          }
-        }
-      }
-    },
-    "largeButton.consent" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Continue"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Продолжить"
           }
         }
       }

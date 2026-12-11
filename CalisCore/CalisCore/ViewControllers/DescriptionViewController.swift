@@ -19,8 +19,8 @@ final class DescriptionViewController: UIViewController {
 
     private let scrollView = UIScrollView()
     private let contentView = UIView()
-    private let titleLabel = TitleLabel()
-    private let descriptionLabel = DescriptionLabel()
+    private let titleLabel = UILabel()
+    private let descriptionLabel = UILabel()
 
     // MARK: - Init
 
